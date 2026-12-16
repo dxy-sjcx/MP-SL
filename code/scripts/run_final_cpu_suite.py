@@ -453,8 +453,8 @@ def main() -> None:
         for lbl, pos in subsets:
             for v in vlist:
                 need_solve = (
-                    (lbl == "canonical" and M == 5 and v in ("MP-SL", "DZ_Eq3", "DZ_Official", "BiMix", "RegMix", "DML-Exp", "Shukor-Add", "Olmix-LogLin"))
-                    or (lbl == "full" and M == 15 and v == "MP-SL")
+                    (lbl == "canonical" and M == 5 and v in ("MP-SL", "DZ_Eq3", "DZ_Official"))
+                    or (lbl == "full" and M == 15 and v in ("MP-SL", "DZ_Official", "RegMix", "Shukor-Add", "Olmix-LogLin", "DML-Exp", "BiMix"))
                 )
                 tasks.append({
                     "benchmark": "4D_GPT", "M": M, "subset_label": lbl, "variant": v,
