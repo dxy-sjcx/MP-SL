@@ -105,7 +105,9 @@ def estimate_alpha_theilsen_upper(
     over above-median eigenvalues (ranks 1..floor(d/2)). Returns (clipped_alpha, raw_alpha).
     """
     ev = np.sort(np.asarray(eigenvalues, dtype=np.float64))[::-1]
-    ev = ev[ev > 1e-30]
+    if len(ev) == 0 or ev[0] <= 0.0:
+        return 1.50, 1.50
+    ev = ev[ev > max(1e-30, 1e-12 * float(ev[0]))]
     k = len(ev) // 2
     if k < 5:
         return 1.50, 1.50
@@ -653,6 +655,7 @@ class UQScalingLawSolver:
         d0_rel: float = 1e-5,
         x_min_rel: float = 0.0,
         alpha_min: float = 1.05,
+        conflict_coupling: str = "capacity",
         seed: int = 42,
     ):
         self.priors = priors
@@ -661,6 +664,9 @@ class UQScalingLawSolver:
         self.d0_rel = float(d0_rel)
         self.x_min_rel = float(x_min_rel)
         self.alpha_min = float(alpha_min)
+        if conflict_coupling not in ("capacity", "additive"):
+            raise ValueError(f"Unknown conflict_coupling: {conflict_coupling}")
+        self.conflict_coupling = conflict_coupling
         self.seed = int(seed)
         self.params_: Optional[ScalingLawParams] = None
         self.fit_time_s_: float = 0.0
@@ -789,7 +795,11 @@ class UQScalingLawSolver:
                 dc = np.maximum(np.sum(num_k, axis=1, keepdims=True) + self.CONFLICT_EPS, 1e-15)
                 pi = num_k / dc
                 g_pi = pi @ self.G_conf_[i]
-                L_conf[:, i] = p.gamma * np.sum(pi * g_pi, axis=1)
+                q_i = np.sum(pi * g_pi, axis=1)
+                if self.conflict_coupling == "capacity":
+                    L_conf[:, i] = L_cap[:, i] * (((1.0 + p.gamma * q_i) ** p.b[i]) - 1.0)
+                else:
+                    L_conf[:, i] = p.gamma * q_i
 
         L_floor = np.broadcast_to(p.E[None, :], (M, self.K)).copy()
         return {
@@ -846,7 +856,16 @@ class UQScalingLawSolver:
         D_pow = D_eff ** (-p.a[None, :])
         L_data = p.A[None, :] * D_pow
 
-        L_pred = L_cap + L_data + p.gamma * C_conf + p.E[None, :]
+        if self.conflict_coupling == "capacity":
+            denom_q = 1.0 + p.gamma * C_conf
+            mult = denom_q ** p.b[None, :]
+            L_cap_eff = L_cap * mult
+            L_pred = L_cap_eff + L_data + p.E[None, :]
+        else:
+            denom_q = np.ones_like(L_cap)
+            mult = np.ones_like(L_cap)
+            L_cap_eff = L_cap
+            L_pred = L_cap + L_data + p.gamma * C_conf + p.E[None, :]
         diff = L_pred - L
         abs_d = np.abs(diff)
         huber = np.where(abs_d <= 1.0, 0.5 * diff ** 2, abs_d - 0.5)
@@ -854,14 +873,17 @@ class UQScalingLawSolver:
         G = np.where(abs_d <= 1.0, diff, np.sign(diff)) / float(M * K)
 
         log_x = np.log(x_star)
-        grad_c_dir = np.sum(G * x_pow, axis=0)
-        grad_b_dir = -np.sum(G * L_cap * log_x, axis=0)
+        grad_c_dir = np.sum(G * mult * x_pow, axis=0)
+        if self.conflict_coupling == "capacity":
+            grad_b_dir = np.sum(G * L_cap_eff * (np.log(denom_q) - log_x), axis=0)
+        else:
+            grad_b_dir = -np.sum(G * L_cap_eff * log_x, axis=0)
 
         if self.x_min_rel > 0.0:
             active = x_star > (self.x_min_rel * N_hats[:, None]) * (1.0 + 1e-9)
         else:
             active = np.ones_like(x_star, dtype=bool)
-        gx = -G * p.b[None, :] * L_cap / x_star
+        gx = -G * p.b[None, :] * L_cap_eff / x_star
         gam = np.where(active, x_star / (p.b[None, :] + 1.0), 0.0)
         sum_gam = np.sum(gam, axis=1, keepdims=True)
         gx_bar = np.where(
@@ -875,7 +897,10 @@ class UQScalingLawSolver:
         grad_a = -np.sum(G * L_data * np.log(D_eff), axis=0)
         grad_E = np.sum(G, axis=0)
         grad_kappa = float(np.sum(G * (-p.a[None, :] * L_data / D_eff) * U_transfer))
-        grad_gamma = float(np.sum(G * C_conf))
+        if self.conflict_coupling == "capacity":
+            grad_gamma = float(np.sum(G * L_cap_eff * (p.b[None, :] * C_conf / denom_q)))
+        else:
+            grad_gamma = float(np.sum(G * C_conf))
         return data_loss, {
             "c": grad_c,
             "b": grad_b,
@@ -1404,20 +1429,6 @@ class UQScalingLawSolver:
         L_cap = p.c * (x_star ** (-p.b))
         F_cap = float(np.dot(w, L_cap))
 
-        # Active-set KKT sensitivity: frozen components at x_min have dx_i/dh_k = 0
-        if self.x_min_rel > 0.0:
-            x_min = self.x_min_rel * N_hat
-            active = x_star > x_min * (1.0 + 1e-9)
-        else:
-            active = np.ones(K, dtype=bool)
-        gamma_vec = np.where(active, x_star / (p.b + 1.0), 0.0)
-        sum_gamma = float(np.sum(gamma_vec))
-        if sum_gamma > 1e-15:
-            R_bar = float(np.sum(gamma_vec * (w / h)) / sum_gamma)
-            grad_cap = np.where(active, (lam * gamma_vec / h) * (R_bar - (w / h)), 0.0)
-        else:
-            grad_cap = np.zeros(K, dtype=np.float64)
-
         T = self._transfer_matrix(p.kappa)
         D_eff = D_hat * (T @ h) + self.d0_rel
         L_data = p.A * (D_eff ** (-p.a))
@@ -1425,6 +1436,7 @@ class UQScalingLawSolver:
         coeff_i = w * p.a * p.A * (D_eff ** (-p.a - 1.0))
         grad_data = -D_hat * (T.T @ coeff_i)
 
+        Q_vec = np.zeros(K, dtype=np.float64)
         F_conf = 0.0
         grad_conf = np.zeros(K, dtype=np.float64)
         if p.gamma > 0.0:
@@ -1435,9 +1447,32 @@ class UQScalingLawSolver:
                 dc = max(float(np.sum(num)) + self.CONFLICT_EPS, 1e-15)
                 pi = num / dc
                 g_pi = self.G_conf_[i] @ pi
-                ci = float(np.dot(pi, g_pi))
-                F_conf += p.gamma * w[i] * ci
-                grad_conf += p.gamma * w[i] * (2.0 * self.O_mat_[i] / dc) * (g_pi - ci)
+                qi = float(np.dot(pi, g_pi))
+                Q_vec[i] = qi
+                if self.conflict_coupling == "capacity":
+                    denom_i = 1.0 + p.gamma * qi
+                    mult_i = denom_i ** p.b[i]
+                    F_conf += w[i] * L_cap[i] * (mult_i - 1.0)
+                    dL_dQ_i = p.gamma * p.b[i] * L_cap[i] * (denom_i ** (p.b[i] - 1.0))
+                    grad_conf += w[i] * dL_dQ_i * (2.0 * self.O_mat_[i] / dc) * (g_pi - qi)
+                else:
+                    F_conf += p.gamma * w[i] * qi
+                    grad_conf += p.gamma * w[i] * (2.0 * self.O_mat_[i] / dc) * (g_pi - qi)
+
+        # Active-set KKT sensitivity with exact capacity-conflict weight w_cap = w * (1 + gamma * Q_i)^{b_i}
+        w_cap = w * ((1.0 + p.gamma * Q_vec) ** p.b) if self.conflict_coupling == "capacity" else w
+        if self.x_min_rel > 0.0:
+            x_min = self.x_min_rel * N_hat
+            active = x_star > x_min * (1.0 + 1e-9)
+        else:
+            active = np.ones(K, dtype=bool)
+        gamma_vec = np.where(active, x_star / (p.b + 1.0), 0.0)
+        sum_gamma = float(np.sum(gamma_vec))
+        if sum_gamma > 1e-15:
+            R_bar = float(np.sum(gamma_vec * (w_cap / h)) / sum_gamma)
+            grad_cap = np.where(active, (lam * gamma_vec / h) * (R_bar - (w_cap / h)), 0.0)
+        else:
+            grad_cap = np.zeros(K, dtype=np.float64)
 
         F_floor = float(np.dot(w, p.E))
         return {

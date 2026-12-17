@@ -1,0 +1,1245 @@
+{
+  "version": "ACL2027_FROZEN_UNIFIED_MPSL_CANONICAL_DZ",
+  "formula": "L_i(h|N,D) = c_i * (x_i*(h,N) / (1 + gamma * Q_i(h)))^{-b_i} + A_i * (D_hat * sum_k T_{ik}(kappa) h_k)^{-a_i} + E_i, kappa in [0,1], gamma >= 0",
+  "priors_locked": "100% theta_non-emb True Diagonal GGN Fisher (O, C) + local-span (64-token) CSN Hill MLE alpha_i (pending 2-min G0 token-level audit)",
+  "dz_baseline_policy": "100% canonical DZ-Official (5K+1, learnable H>=0, MSE, Basin-Hopping + L-BFGS-B); ZERO legacy DZ_Eq3 reused as DZ-Official.",
+  "budget_summary": {
+    "p0_runs": 25,
+    "p0_llama_310m_runs": 9,
+    "p0_gpt_500m_runs": 16,
+    "p0_total_gpu_h": 945.0,
+    "p1_runs": 3,
+    "p1_total_gpu_h": 67.5,
+    "g0_and_lmeval_gpu_h": 1.0
+  },
+  "reused_verified_runs": [
+    {
+      "tag": "sp310m_04_RegMix_M48",
+      "arch": "LLaMA-310M",
+      "target": "w_macro",
+      "ddp": "8x1",
+      "seed": 6000,
+      "test_nll": 2.11052,
+      "test_ppl": 8.25255,
+      "h": [
+        0.114894,
+        0.065185,
+        0.27378,
+        0.116424,
+        0.193494,
+        0.130214,
+        0.106009
+      ],
+      "reuse_basis": "Verified identical 8x1 DDP topology, seed 6000, 7B/domain dedup pool, canonical LightGBM RegMix_M48."
+    },
+    {
+      "tag": "gpt500m_run_00_w0_Macro_Uniform",
+      "arch": "GPT-500M",
+      "target": "w0_Macro",
+      "ddp": "4x1",
+      "seed": 5000,
+      "test_nll": 2.0385,
+      "test_ppl": 7.679,
+      "h": [
+        0.25,
+        0.25,
+        0.25,
+        0.25
+      ],
+      "reuse_basis": "Exact Uniform h=[0.25]*4, identical 4x1 DDP, seed 5000, 8B tokens."
+    },
+    {
+      "tag": "gpt500m_run_07_w1_CodeMath_TargetMatch",
+      "arch": "GPT-500M",
+      "target": "w1_CodeMath",
+      "ddp": "4x1",
+      "seed": 5000,
+      "test_nll": 1.5661,
+      "h": [
+        0.1,
+        0.45,
+        0.35,
+        0.1
+      ],
+      "reuse_basis": "Exact TargetMatch h=w, identical 4x1 DDP, seed 5000, 8B tokens."
+    },
+    {
+      "tag": "gpt500m_run_14_w2_Knowledge_TargetMatch",
+      "arch": "GPT-500M",
+      "target": "w2_Knowledge",
+      "ddp": "4x1",
+      "seed": 5000,
+      "test_nll": 2.3504,
+      "h": [
+        0.5,
+        0.1,
+        0.15,
+        0.25
+      ],
+      "reuse_basis": "Exact TargetMatch h=w, identical 4x1 DDP, seed 5000, 8B tokens."
+    },
+    {
+      "tag": "gpt500m_run_21_w3_PG19_Heavy_TargetMatch",
+      "arch": "GPT-500M",
+      "target": "w3_PG19_Heavy",
+      "ddp": "4x1",
+      "seed": 5000,
+      "test_nll": 2.3478,
+      "h": [
+        0.15,
+        0.15,
+        0.1,
+        0.6
+      ],
+      "reuse_basis": "Exact TargetMatch h=w, identical 4x1 DDP, seed 5000, 8B tokens."
+    }
+  ],
+  "p0_confirmation_runs": [
+    {
+      "group": "G1_Wiki2B",
+      "priority": "P0",
+      "tag": "sp310m_acl_Wiki2B_DZOfficial_c1wor_M5",
+      "arch": "LLaMA-310M",
+      "tokens": 20000000000,
+      "ddp": "8x1",
+      "seed": 6000,
+      "est_gpu_h": 65.0,
+      "target_name": "w_SingleWiki_2B",
+      "w": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1.0
+      ],
+      "method": "DZ-Official_M5 + c1_wor (symmetric 2B Wiki cap -> exact e_wiki)",
+      "pool_tokens": [
+        7000000000.0,
+        7000000000.0,
+        7000000000.0,
+        7000000000.0,
+        7000000000.0,
+        7000000000.0,
+        2000000000.0
+      ],
+      "h": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "epochs": {
+        "arxiv": 0.0,
+        "book": 0.0,
+        "c4": 0.0,
+        "github": 0.0,
+        "commoncrawl": 0.0,
+        "stackexchange": 0.0,
+        "wikipedia": 10.0
+      },
+      "max_epoch": 10.0
+    },
+    {
+      "group": "G1_Wiki2B",
+      "priority": "P0",
+      "tag": "sp310m_acl_Wiki2B_UniformAux",
+      "arch": "LLaMA-310M",
+      "tokens": 20000000000,
+      "ddp": "8x1",
+      "seed": 6000,
+      "est_gpu_h": 65.0,
+      "target_name": "w_SingleWiki_2B",
+      "w": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1.0
+      ],
+      "method": "Uniform-Aux (controls exact 22.01% Wiki dedup; equal 13.00% x 6 aux)",
+      "pool_tokens": [
+        7000000000.0,
+        7000000000.0,
+        7000000000.0,
+        7000000000.0,
+        7000000000.0,
+        7000000000.0,
+        2000000000.0
+      ],
+      "h": [
+        0.129981,
+        0.129981,
+        0.129981,
+        0.129981,
+        0.129981,
+        0.129981,
+        0.220116
+      ],
+      "epochs": {
+        "arxiv": 0.371,
+        "book": 0.371,
+        "c4": 0.371,
+        "github": 0.371,
+        "commoncrawl": 0.371,
+        "stackexchange": 0.371,
+        "wikipedia": 2.201
+      },
+      "max_epoch": 2.201
+    },
+    {
+      "group": "G1_Wiki2B",
+      "priority": "P0",
+      "tag": "sp310m_acl_Wiki2B_MPSL_c1wor_M5",
+      "arch": "LLaMA-310M",
+      "tokens": 20000000000,
+      "ddp": "8x1",
+      "seed": 6000,
+      "est_gpu_h": 65.0,
+      "target_name": "w_SingleWiki_2B",
+      "w": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1.0
+      ],
+      "method": "MP-SL_M5 + c1_wor (Unified Exact Effective-Capacity, kappa=0.4988, gamma=0.1630)",
+      "pool_tokens": [
+        7000000000.0,
+        7000000000.0,
+        7000000000.0,
+        7000000000.0,
+        7000000000.0,
+        7000000000.0,
+        2000000000.0
+      ],
+      "h": [
+        9.3e-05,
+        0.380006,
+        0.399507,
+        9.3e-05,
+        9.3e-05,
+        9.3e-05,
+        0.220116
+      ],
+      "epochs": {
+        "arxiv": 0.0,
+        "book": 1.086,
+        "c4": 1.141,
+        "github": 0.0,
+        "commoncrawl": 0.0,
+        "stackexchange": 0.0,
+        "wikipedia": 2.201
+      },
+      "max_epoch": 2.201
+    },
+    {
+      "group": "G2_CodeMath",
+      "priority": "P0",
+      "tag": "sp310m_acl_CodeMath_TargetMatch",
+      "arch": "LLaMA-310M",
+      "tokens": 20000000000,
+      "ddp": "8x1",
+      "seed": 6000,
+      "est_gpu_h": 65.0,
+      "target_name": "w_CodeMath",
+      "w": [
+        0.2,
+        0.0,
+        0.0,
+        0.45,
+        0.0,
+        0.35,
+        0.0
+      ],
+      "method": "TargetMatch (h=w)",
+      "pool_tokens": [
+        7000000000.0,
+        7000000000.0,
+        7000000000.0,
+        7000000000.0,
+        7000000000.0,
+        7000000000.0,
+        7000000000.0
+      ],
+      "h": [
+        0.2,
+        0.0,
+        0.0,
+        0.45,
+        0.0,
+        0.35,
+        0.0
+      ],
+      "epochs": {
+        "arxiv": 0.571,
+        "book": 0.0,
+        "c4": 0.0,
+        "github": 1.286,
+        "commoncrawl": 0.0,
+        "stackexchange": 1.0,
+        "wikipedia": 0.0
+      },
+      "max_epoch": 1.286
+    },
+    {
+      "group": "G2_CodeMath",
+      "priority": "P0",
+      "tag": "sp310m_acl_CodeMath_DZOfficial_M5",
+      "arch": "LLaMA-310M",
+      "tokens": 20000000000,
+      "ddp": "8x1",
+      "seed": 6000,
+      "est_gpu_h": 65.0,
+      "target_name": "w_CodeMath",
+      "w": [
+        0.2,
+        0.0,
+        0.0,
+        0.45,
+        0.0,
+        0.35,
+        0.0
+      ],
+      "method": "DZ-Official_M5 (canonical 5K+1, MSE, Basin-Hopping)",
+      "pool_tokens": [
+        7000000000.0,
+        7000000000.0,
+        7000000000.0,
+        7000000000.0,
+        7000000000.0,
+        7000000000.0,
+        7000000000.0
+      ],
+      "h": [
+        0.188085,
+        7.6e-05,
+        7.6e-05,
+        0.30831,
+        7.6e-05,
+        0.503298,
+        7.6e-05
+      ],
+      "epochs": {
+        "arxiv": 0.537,
+        "book": 0.0,
+        "c4": 0.0,
+        "github": 0.881,
+        "commoncrawl": 0.0,
+        "stackexchange": 1.438,
+        "wikipedia": 0.0
+      },
+      "max_epoch": 1.438
+    },
+    {
+      "group": "G2_CodeMath",
+      "priority": "P0",
+      "tag": "sp310m_acl_CodeMath_MPSL_M5",
+      "arch": "LLaMA-310M",
+      "tokens": 20000000000,
+      "ddp": "8x1",
+      "seed": 6000,
+      "est_gpu_h": 65.0,
+      "target_name": "w_CodeMath",
+      "w": [
+        0.2,
+        0.0,
+        0.0,
+        0.45,
+        0.0,
+        0.35,
+        0.0
+      ],
+      "method": "MP-SL_M5 (Unified)",
+      "pool_tokens": [
+        7000000000.0,
+        7000000000.0,
+        7000000000.0,
+        7000000000.0,
+        7000000000.0,
+        7000000000.0,
+        7000000000.0
+      ],
+      "h": [
+        0.168563,
+        9.7e-05,
+        9.7e-05,
+        0.400918,
+        9.7e-05,
+        0.430129,
+        9.7e-05
+      ],
+      "epochs": {
+        "arxiv": 0.482,
+        "book": 0.0,
+        "c4": 0.0,
+        "github": 1.145,
+        "commoncrawl": 0.0,
+        "stackexchange": 1.229,
+        "wikipedia": 0.0
+      },
+      "max_epoch": 1.229
+    },
+    {
+      "group": "G3_LLaMA_Macro",
+      "priority": "P0",
+      "tag": "sp310m_acl_Macro_Uniform_8x1",
+      "arch": "LLaMA-310M",
+      "tokens": 20000000000,
+      "ddp": "8x1",
+      "seed": 6000,
+      "est_gpu_h": 65.0,
+      "target_name": "w_macro",
+      "w": [
+        0.142857,
+        0.142857,
+        0.142857,
+        0.142857,
+        0.142857,
+        0.142857,
+        0.142857
+      ],
+      "method": "Uniform (8x1 DDP topology-matched)",
+      "pool_tokens": [
+        7000000000.0,
+        7000000000.0,
+        7000000000.0,
+        7000000000.0,
+        7000000000.0,
+        7000000000.0,
+        7000000000.0
+      ],
+      "h": [
+        0.142857,
+        0.142857,
+        0.142857,
+        0.142857,
+        0.142857,
+        0.142857,
+        0.142857
+      ],
+      "epochs": {
+        "arxiv": 0.408,
+        "book": 0.408,
+        "c4": 0.408,
+        "github": 0.408,
+        "commoncrawl": 0.408,
+        "stackexchange": 0.408,
+        "wikipedia": 0.408
+      },
+      "max_epoch": 0.408
+    },
+    {
+      "group": "G3_LLaMA_Macro",
+      "priority": "P0",
+      "tag": "sp310m_acl_Macro_DZOfficial_M5_8x1",
+      "arch": "LLaMA-310M",
+      "tokens": 20000000000,
+      "ddp": "8x1",
+      "seed": 6000,
+      "est_gpu_h": 65.0,
+      "target_name": "w_macro",
+      "w": [
+        0.142857,
+        0.142857,
+        0.142857,
+        0.142857,
+        0.142857,
+        0.142857,
+        0.142857
+      ],
+      "method": "DZ-Official_M5 (canonical 5K+1, 8x1 DDP; replaces legacy 4x2 DZ_Eq3)",
+      "pool_tokens": [
+        7000000000.0,
+        7000000000.0,
+        7000000000.0,
+        7000000000.0,
+        7000000000.0,
+        7000000000.0,
+        7000000000.0
+      ],
+      "h": [
+        0.109836,
+        0.114477,
+        0.128131,
+        0.083757,
+        0.145277,
+        0.168452,
+        0.25007
+      ],
+      "epochs": {
+        "arxiv": 0.314,
+        "book": 0.327,
+        "c4": 0.366,
+        "github": 0.239,
+        "commoncrawl": 0.415,
+        "stackexchange": 0.481,
+        "wikipedia": 0.714
+      },
+      "max_epoch": 0.714
+    },
+    {
+      "group": "G3_LLaMA_Macro",
+      "priority": "P0",
+      "tag": "sp310m_acl_Macro_MPSL_M5_8x1",
+      "arch": "LLaMA-310M",
+      "tokens": 20000000000,
+      "ddp": "8x1",
+      "seed": 6000,
+      "est_gpu_h": 65.0,
+      "target_name": "w_macro",
+      "w": [
+        0.142857,
+        0.142857,
+        0.142857,
+        0.142857,
+        0.142857,
+        0.142857,
+        0.142857
+      ],
+      "method": "MP-SL_M5 (Unified, 8x1 DDP)",
+      "pool_tokens": [
+        7000000000.0,
+        7000000000.0,
+        7000000000.0,
+        7000000000.0,
+        7000000000.0,
+        7000000000.0,
+        7000000000.0
+      ],
+      "h": [
+        0.080876,
+        0.062553,
+        0.513828,
+        0.076476,
+        0.073467,
+        0.085318,
+        0.107483
+      ],
+      "epochs": {
+        "arxiv": 0.231,
+        "book": 0.179,
+        "c4": 1.468,
+        "github": 0.219,
+        "commoncrawl": 0.21,
+        "stackexchange": 0.244,
+        "wikipedia": 0.307
+      },
+      "max_epoch": 1.468
+    },
+    {
+      "group": "G4A_GPT_Macro",
+      "priority": "P0",
+      "tag": "gpt500m_acl_w0_MPSL_M5_s5000",
+      "arch": "GPT-500M",
+      "tokens": 8000000000,
+      "ddp": "4x1",
+      "seed": 5000,
+      "est_gpu_h": 22.5,
+      "target_name": "w0_Macro",
+      "w": [
+        0.25,
+        0.25,
+        0.25,
+        0.25
+      ],
+      "method": "MP-SL_M5 (Unified, 3-seed paired)",
+      "pool_tokens": [
+        4283657345,
+        10000000000,
+        10000000000,
+        2811007811
+      ],
+      "h": [
+        0.330155,
+        0.142915,
+        0.245712,
+        0.281218
+      ],
+      "epochs": {
+        "Wikipedia": 0.617,
+        "GitHub": 0.114,
+        "StackExchange": 0.197,
+        "PG19": 0.8
+      },
+      "max_epoch": 0.8
+    },
+    {
+      "group": "G4A_GPT_Macro",
+      "priority": "P0",
+      "tag": "gpt500m_acl_w0_MPSL_M5_s5001",
+      "arch": "GPT-500M",
+      "tokens": 8000000000,
+      "ddp": "4x1",
+      "seed": 5001,
+      "est_gpu_h": 22.5,
+      "target_name": "w0_Macro",
+      "w": [
+        0.25,
+        0.25,
+        0.25,
+        0.25
+      ],
+      "method": "MP-SL_M5 (Unified, 3-seed paired)",
+      "pool_tokens": [
+        4283657345,
+        10000000000,
+        10000000000,
+        2811007811
+      ],
+      "h": [
+        0.330155,
+        0.142915,
+        0.245712,
+        0.281218
+      ],
+      "epochs": {
+        "Wikipedia": 0.617,
+        "GitHub": 0.114,
+        "StackExchange": 0.197,
+        "PG19": 0.8
+      },
+      "max_epoch": 0.8
+    },
+    {
+      "group": "G4A_GPT_Macro",
+      "priority": "P0",
+      "tag": "gpt500m_acl_w0_MPSL_M5_s5002",
+      "arch": "GPT-500M",
+      "tokens": 8000000000,
+      "ddp": "4x1",
+      "seed": 5002,
+      "est_gpu_h": 22.5,
+      "target_name": "w0_Macro",
+      "w": [
+        0.25,
+        0.25,
+        0.25,
+        0.25
+      ],
+      "method": "MP-SL_M5 (Unified, 3-seed paired)",
+      "pool_tokens": [
+        4283657345,
+        10000000000,
+        10000000000,
+        2811007811
+      ],
+      "h": [
+        0.330155,
+        0.142915,
+        0.245712,
+        0.281218
+      ],
+      "epochs": {
+        "Wikipedia": 0.617,
+        "GitHub": 0.114,
+        "StackExchange": 0.197,
+        "PG19": 0.8
+      },
+      "max_epoch": 0.8
+    },
+    {
+      "group": "G4A_GPT_Macro",
+      "priority": "P0",
+      "tag": "gpt500m_acl_w0_DZOfficial_M5_s5000",
+      "arch": "GPT-500M",
+      "tokens": 8000000000,
+      "ddp": "4x1",
+      "seed": 5000,
+      "est_gpu_h": 22.5,
+      "target_name": "w0_Macro",
+      "w": [
+        0.25,
+        0.25,
+        0.25,
+        0.25
+      ],
+      "method": "DZ-Official_M5 (canonical 5K+1, 3-seed paired; replaces legacy DZ_Eq3)",
+      "pool_tokens": [
+        4283657345,
+        10000000000,
+        10000000000,
+        2811007811
+      ],
+      "h": [
+        0.335485,
+        0.135135,
+        0.230513,
+        0.298867
+      ],
+      "epochs": {
+        "Wikipedia": 0.627,
+        "GitHub": 0.108,
+        "StackExchange": 0.184,
+        "PG19": 0.851
+      },
+      "max_epoch": 0.851
+    },
+    {
+      "group": "G4A_GPT_Macro",
+      "priority": "P0",
+      "tag": "gpt500m_acl_w0_DZOfficial_M5_s5001",
+      "arch": "GPT-500M",
+      "tokens": 8000000000,
+      "ddp": "4x1",
+      "seed": 5001,
+      "est_gpu_h": 22.5,
+      "target_name": "w0_Macro",
+      "w": [
+        0.25,
+        0.25,
+        0.25,
+        0.25
+      ],
+      "method": "DZ-Official_M5 (canonical 5K+1, 3-seed paired; replaces legacy DZ_Eq3)",
+      "pool_tokens": [
+        4283657345,
+        10000000000,
+        10000000000,
+        2811007811
+      ],
+      "h": [
+        0.335485,
+        0.135135,
+        0.230513,
+        0.298867
+      ],
+      "epochs": {
+        "Wikipedia": 0.627,
+        "GitHub": 0.108,
+        "StackExchange": 0.184,
+        "PG19": 0.851
+      },
+      "max_epoch": 0.851
+    },
+    {
+      "group": "G4A_GPT_Macro",
+      "priority": "P0",
+      "tag": "gpt500m_acl_w0_DZOfficial_M5_s5002",
+      "arch": "GPT-500M",
+      "tokens": 8000000000,
+      "ddp": "4x1",
+      "seed": 5002,
+      "est_gpu_h": 22.5,
+      "target_name": "w0_Macro",
+      "w": [
+        0.25,
+        0.25,
+        0.25,
+        0.25
+      ],
+      "method": "DZ-Official_M5 (canonical 5K+1, 3-seed paired; replaces legacy DZ_Eq3)",
+      "pool_tokens": [
+        4283657345,
+        10000000000,
+        10000000000,
+        2811007811
+      ],
+      "h": [
+        0.335485,
+        0.135135,
+        0.230513,
+        0.298867
+      ],
+      "epochs": {
+        "Wikipedia": 0.627,
+        "GitHub": 0.108,
+        "StackExchange": 0.184,
+        "PG19": 0.851
+      },
+      "max_epoch": 0.851
+    },
+    {
+      "group": "G4A_GPT_Macro",
+      "priority": "P0",
+      "tag": "gpt500m_acl_w0_Uniform_s5001",
+      "arch": "GPT-500M",
+      "tokens": 8000000000,
+      "ddp": "4x1",
+      "seed": 5001,
+      "est_gpu_h": 22.5,
+      "target_name": "w0_Macro",
+      "w": [
+        0.25,
+        0.25,
+        0.25,
+        0.25
+      ],
+      "method": "Uniform (completes 3-seed with reused s5000=2.0385)",
+      "pool_tokens": [
+        4283657345,
+        10000000000,
+        10000000000,
+        2811007811
+      ],
+      "h": [
+        0.25,
+        0.25,
+        0.25,
+        0.25
+      ],
+      "epochs": {
+        "Wikipedia": 0.467,
+        "GitHub": 0.2,
+        "StackExchange": 0.2,
+        "PG19": 0.711
+      },
+      "max_epoch": 0.711
+    },
+    {
+      "group": "G4A_GPT_Macro",
+      "priority": "P0",
+      "tag": "gpt500m_acl_w0_Uniform_s5002",
+      "arch": "GPT-500M",
+      "tokens": 8000000000,
+      "ddp": "4x1",
+      "seed": 5002,
+      "est_gpu_h": 22.5,
+      "target_name": "w0_Macro",
+      "w": [
+        0.25,
+        0.25,
+        0.25,
+        0.25
+      ],
+      "method": "Uniform (completes 3-seed with reused s5000=2.0385)",
+      "pool_tokens": [
+        4283657345,
+        10000000000,
+        10000000000,
+        2811007811
+      ],
+      "h": [
+        0.25,
+        0.25,
+        0.25,
+        0.25
+      ],
+      "epochs": {
+        "Wikipedia": 0.467,
+        "GitHub": 0.2,
+        "StackExchange": 0.2,
+        "PG19": 0.711
+      },
+      "max_epoch": 0.711
+    },
+    {
+      "group": "G4A_GPT_Macro",
+      "priority": "P0",
+      "tag": "gpt500m_acl_w0_ShukorAdd_M15_s5000",
+      "arch": "GPT-500M",
+      "tokens": 8000000000,
+      "ddp": "4x1",
+      "seed": 5000,
+      "est_gpu_h": 22.5,
+      "target_name": "w0_Macro",
+      "w": [
+        0.25,
+        0.25,
+        0.25,
+        0.25
+      ],
+      "method": "Shukor-Add_M15 (full 3x over-determined budget, mandatory)",
+      "pool_tokens": [
+        4283657345,
+        10000000000,
+        10000000000,
+        2811007811
+      ],
+      "h": [
+        0.34511,
+        0.160588,
+        0.212421,
+        0.28188
+      ],
+      "epochs": {
+        "Wikipedia": 0.645,
+        "GitHub": 0.128,
+        "StackExchange": 0.17,
+        "PG19": 0.802
+      },
+      "max_epoch": 0.802
+    },
+    {
+      "group": "G4A_GPT_Macro",
+      "priority": "P0",
+      "tag": "gpt500m_acl_w0_Chameleon_f0_s5000",
+      "arch": "GPT-500M",
+      "tokens": 8000000000,
+      "ddp": "4x1",
+      "seed": 5000,
+      "est_gpu_h": 22.5,
+      "target_name": "w0_Macro",
+      "w": [
+        0.25,
+        0.25,
+        0.25,
+        0.25
+      ],
+      "method": "Chameleon_f0 (ICML'25 single-f0 KRLS baseline, mandatory)",
+      "pool_tokens": [
+        4283657345,
+        10000000000,
+        10000000000,
+        2811007811
+      ],
+      "h": [
+        0.239881,
+        0.24572,
+        0.278436,
+        0.235962
+      ],
+      "epochs": {
+        "Wikipedia": 0.448,
+        "GitHub": 0.197,
+        "StackExchange": 0.223,
+        "PG19": 0.672
+      },
+      "max_epoch": 0.672
+    },
+    {
+      "group": "G4B_GPT_Skewed",
+      "priority": "P0",
+      "tag": "gpt500m_acl_w1_CodeMath_MPSL_M5_s5000",
+      "arch": "GPT-500M",
+      "tokens": 8000000000,
+      "ddp": "4x1",
+      "seed": 5000,
+      "est_gpu_h": 22.5,
+      "target_name": "w1_CodeMath",
+      "w": [
+        0.1,
+        0.45,
+        0.35,
+        0.1
+      ],
+      "method": "MP-SL_M5 (Unified)",
+      "pool_tokens": [
+        4283657345,
+        10000000000,
+        10000000000,
+        2811007811
+      ],
+      "h": [
+        0.168025,
+        0.312128,
+        0.378928,
+        0.140919
+      ],
+      "epochs": {
+        "Wikipedia": 0.314,
+        "GitHub": 0.25,
+        "StackExchange": 0.303,
+        "PG19": 0.401
+      },
+      "max_epoch": 0.401
+    },
+    {
+      "group": "G4B_GPT_Skewed",
+      "priority": "P0",
+      "tag": "gpt500m_acl_w2_Knowledge_MPSL_M5_s5000",
+      "arch": "GPT-500M",
+      "tokens": 8000000000,
+      "ddp": "4x1",
+      "seed": 5000,
+      "est_gpu_h": 22.5,
+      "target_name": "w2_Knowledge",
+      "w": [
+        0.5,
+        0.1,
+        0.15,
+        0.25
+      ],
+      "method": "MP-SL_M5 (Unified)",
+      "pool_tokens": [
+        4283657345,
+        10000000000,
+        10000000000,
+        2811007811
+      ],
+      "h": [
+        0.553789,
+        0.053994,
+        0.129997,
+        0.262221
+      ],
+      "epochs": {
+        "Wikipedia": 1.034,
+        "GitHub": 0.043,
+        "StackExchange": 0.104,
+        "PG19": 0.746
+      },
+      "max_epoch": 1.034
+    },
+    {
+      "group": "G4B_GPT_Skewed",
+      "priority": "P0",
+      "tag": "gpt500m_acl_w3_PG19_Heavy_MPSL_M5_s5000",
+      "arch": "GPT-500M",
+      "tokens": 8000000000,
+      "ddp": "4x1",
+      "seed": 5000,
+      "est_gpu_h": 22.5,
+      "target_name": "w3_PG19_Heavy",
+      "w": [
+        0.15,
+        0.15,
+        0.1,
+        0.6
+      ],
+      "method": "MP-SL_M5 (Unified)",
+      "pool_tokens": [
+        4283657345,
+        10000000000,
+        10000000000,
+        2811007811
+      ],
+      "h": [
+        0.213883,
+        0.089186,
+        0.095322,
+        0.601609
+      ],
+      "epochs": {
+        "Wikipedia": 0.399,
+        "GitHub": 0.071,
+        "StackExchange": 0.076,
+        "PG19": 1.712
+      },
+      "max_epoch": 1.712
+    },
+    {
+      "group": "G4B_GPT_Skewed",
+      "priority": "P0",
+      "tag": "gpt500m_acl_w1_CodeMath_DZOfficial_M5_s5000",
+      "arch": "GPT-500M",
+      "tokens": 8000000000,
+      "ddp": "4x1",
+      "seed": 5000,
+      "est_gpu_h": 22.5,
+      "target_name": "w1_CodeMath",
+      "w": [
+        0.1,
+        0.45,
+        0.35,
+        0.1
+      ],
+      "method": "DZ-Official_M5 (canonical 5K+1; replaces legacy DZ_Eq3)",
+      "pool_tokens": [
+        4283657345,
+        10000000000,
+        10000000000,
+        2811007811
+      ],
+      "h": [
+        0.188502,
+        0.234481,
+        0.414523,
+        0.162494
+      ],
+      "epochs": {
+        "Wikipedia": 0.352,
+        "GitHub": 0.188,
+        "StackExchange": 0.332,
+        "PG19": 0.462
+      },
+      "max_epoch": 0.462
+    },
+    {
+      "group": "G4B_GPT_Skewed",
+      "priority": "P0",
+      "tag": "gpt500m_acl_w2_Knowledge_DZOfficial_M5_s5000",
+      "arch": "GPT-500M",
+      "tokens": 8000000000,
+      "ddp": "4x1",
+      "seed": 5000,
+      "est_gpu_h": 22.5,
+      "target_name": "w2_Knowledge",
+      "w": [
+        0.5,
+        0.1,
+        0.15,
+        0.25
+      ],
+      "method": "DZ-Official_M5 (canonical 5K+1; replaces legacy DZ_Eq3)",
+      "pool_tokens": [
+        4283657345,
+        10000000000,
+        10000000000,
+        2811007811
+      ],
+      "h": [
+        0.541361,
+        0.062223,
+        0.127584,
+        0.268832
+      ],
+      "epochs": {
+        "Wikipedia": 1.011,
+        "GitHub": 0.05,
+        "StackExchange": 0.102,
+        "PG19": 0.765
+      },
+      "max_epoch": 1.011
+    },
+    {
+      "group": "G4B_GPT_Skewed",
+      "priority": "P0",
+      "tag": "gpt500m_acl_w3_PG19_Heavy_DZOfficial_M5_s5000",
+      "arch": "GPT-500M",
+      "tokens": 8000000000,
+      "ddp": "4x1",
+      "seed": 5000,
+      "est_gpu_h": 22.5,
+      "target_name": "w3_PG19_Heavy",
+      "w": [
+        0.15,
+        0.15,
+        0.1,
+        0.6
+      ],
+      "method": "DZ-Official_M5 (canonical 5K+1; replaces legacy DZ_Eq3)",
+      "pool_tokens": [
+        4283657345,
+        10000000000,
+        10000000000,
+        2811007811
+      ],
+      "h": [
+        0.205905,
+        0.088361,
+        0.096207,
+        0.609528
+      ],
+      "epochs": {
+        "Wikipedia": 0.385,
+        "GitHub": 0.071,
+        "StackExchange": 0.077,
+        "PG19": 1.735
+      },
+      "max_epoch": 1.735
+    }
+  ],
+  "p1_optional_runs": [
+    {
+      "group": "P1_Optional",
+      "priority": "P1",
+      "tag": "gpt500m_acl_w0_RegMix_M15_s5000",
+      "arch": "GPT-500M",
+      "tokens": 8000000000,
+      "ddp": "4x1",
+      "seed": 5000,
+      "est_gpu_h": 22.5,
+      "target_name": "w0_Macro",
+      "w": [
+        0.25,
+        0.25,
+        0.25,
+        0.25
+      ],
+      "method": "RegMix_M15 (full 3x budget, secondary)",
+      "pool_tokens": [
+        4283657345,
+        10000000000,
+        10000000000,
+        2811007811
+      ],
+      "h": [
+        0.482186,
+        0.098233,
+        0.169886,
+        0.249696
+      ],
+      "epochs": {
+        "Wikipedia": 0.901,
+        "GitHub": 0.079,
+        "StackExchange": 0.136,
+        "PG19": 0.711
+      },
+      "max_epoch": 0.901
+    },
+    {
+      "group": "P1_Optional",
+      "priority": "P1",
+      "tag": "gpt500m_acl_w1_CodeMath_MPSL_woConflict_M5_s5000",
+      "arch": "GPT-500M",
+      "tokens": 8000000000,
+      "ddp": "4x1",
+      "seed": 5000,
+      "est_gpu_h": 22.5,
+      "target_name": "w1_CodeMath",
+      "w": [
+        0.1,
+        0.45,
+        0.35,
+        0.1
+      ],
+      "method": "MP-SL_M5 w/o Conflict (gamma=0 closed-loop ablation; largest L1=0.068 vs Full)",
+      "pool_tokens": [
+        4283657345,
+        10000000000,
+        10000000000,
+        2811007811
+      ],
+      "h": [
+        0.163024,
+        0.304797,
+        0.395614,
+        0.136565
+      ],
+      "epochs": {
+        "Wikipedia": 0.304,
+        "GitHub": 0.244,
+        "StackExchange": 0.316,
+        "PG19": 0.389
+      },
+      "max_epoch": 0.389
+    },
+    {
+      "group": "P1_Optional",
+      "priority": "P1",
+      "tag": "gpt500m_acl_w0_DZOfficial_M15_s5000",
+      "arch": "GPT-500M",
+      "tokens": 8000000000,
+      "ddp": "4x1",
+      "seed": 5000,
+      "est_gpu_h": 22.5,
+      "target_name": "w0_Macro",
+      "w": [
+        0.25,
+        0.25,
+        0.25,
+        0.25
+      ],
+      "method": "DZ-Official_M15 (canonical 5K+1 full 3x budget)",
+      "pool_tokens": [
+        4283657345,
+        10000000000,
+        10000000000,
+        2811007811
+      ],
+      "h": [
+        0.401561,
+        0.17054,
+        0.160168,
+        0.267732
+      ],
+      "epochs": {
+        "Wikipedia": 0.75,
+        "GitHub": 0.136,
+        "StackExchange": 0.128,
+        "PG19": 0.762
+      },
+      "max_epoch": 0.762
+    }
+  ]
+}

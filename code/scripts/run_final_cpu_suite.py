@@ -127,8 +127,16 @@ def solve_finite_pool_mixture(
         coeff_i = w_arr * p.a * p.A * (D_eff ** (-p.a - 1.0))
         grad_data = -D_hat * rho * (T.T @ coeff_i)
 
+        from solvers.uq_scaling_law import solve_inner_capacity
+        x_star, lam = solve_inner_capacity(h_s, p.c, p.b, N_cap=N_hat, x_min_rel=sol.x_min_rel)
+        L_cap = p.c * (x_star ** (-p.b))
+        F_cap = float(np.dot(w_arr, L_cap))
+        F_floor = float(np.dot(w_arr, p.E))
+
+        Q_vec = np.zeros(K, dtype=np.float64)
         F_conf = 0.0
         grad_conf = np.zeros(K, dtype=np.float64)
+        is_cap_coupled = getattr(sol, "conflict_coupling", "capacity") == "capacity"
         if p.gamma > 0.0:
             for i in range(K):
                 if w_arr[i] == 0.0:
@@ -137,19 +145,24 @@ def solve_finite_pool_mixture(
                 dc = max(float(np.sum(num)), 1e-15)
                 pi = num / dc
                 g_pi = sol.G_conf_[i] @ pi
-                ci = float(np.dot(pi, g_pi))
-                F_conf += p.gamma * w_arr[i] * ci
-                grad_conf += p.gamma * w_arr[i] * rho * (2.0 * sol.O_mat_[i] / dc) * (g_pi - ci)
+                qi = float(np.dot(pi, g_pi))
+                Q_vec[i] = qi
+                if is_cap_coupled:
+                    denom_i = 1.0 + p.gamma * qi
+                    mult_i = denom_i ** p.b[i]
+                    F_conf += w_arr[i] * L_cap[i] * (mult_i - 1.0)
+                    dL_dQ_i = p.gamma * p.b[i] * L_cap[i] * (denom_i ** (p.b[i] - 1.0))
+                    grad_conf += w_arr[i] * dL_dQ_i * rho * (2.0 * sol.O_mat_[i] / dc) * (g_pi - qi)
+                else:
+                    F_conf += p.gamma * w_arr[i] * qi
+                    grad_conf += p.gamma * w_arr[i] * rho * (2.0 * sol.O_mat_[i] / dc) * (g_pi - qi)
 
-        from solvers.uq_scaling_law import solve_inner_capacity
-        x_star, lam = solve_inner_capacity(h_s, p.c, p.b, N_cap=N_hat, x_min_rel=sol.x_min_rel)
-        F_cap = float(np.dot(w_arr, p.c * (x_star ** (-p.b))))
-        F_floor = float(np.dot(w_arr, p.E))
+        w_cap = w_arr * ((1.0 + p.gamma * Q_vec) ** p.b) if is_cap_coupled else w_arr
         active = (x_star > sol.x_min_rel * N_hat * (1.0 + 1e-9)) if sol.x_min_rel > 0.0 else np.ones(K, dtype=bool)
         nu = np.where(active, x_star / (p.b + 1.0), 0.0)
         s_nu = float(np.sum(nu))
-        R_bar = float(np.sum(nu * (w_arr / h_s)) / s_nu) if s_nu > 1e-15 else 0.0
-        grad_cap = np.where(active, (lam * nu / h_s) * (R_bar - (w_arr / h_s)), 0.0)
+        R_bar = float(np.sum(nu * (w_cap / h_s)) / s_nu) if s_nu > 1e-15 else 0.0
+        grad_cap = np.where(active, (lam * nu / h_s) * (R_bar - (w_cap / h_s)), 0.0)
         return float(F_cap + F_data + F_conf + F_floor), grad_cap + grad_data + grad_conf
 
     rng = np.random.default_rng(seed + 101)

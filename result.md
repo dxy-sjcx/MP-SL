@@ -1,111 +1,58 @@
-# Final Experiment & Code Revision Plan (`paper/result.md`)
-# 零魔数最终实验总规划、代码规范状态与服务器批处理清单
+# Final Experiment Synchronization Plan (`paper/result.md`)
+# ACL 2027 论文终稿实验总清单（唯一统一版 `MP-SL` + 100% 规范 `DZ-Official`）
 
-> **Status / 当前状态**: **Code & Method 100% Standardized on Local PC!**  
-> All zero-magic-number method revisions are now **implemented and unit-tested** in `code/`, local multi-$w$ MRE verification passed unanimously, and publication-ready prior heatmaps (`O`, `T(κ)/S`, `G`) are generated in `paper/figures/`. Everything remaining for the GPU server is bundled cleanly below into one single batch plan!
-
----
-
-## 1. Completed Tidy Code Updates (`code/` — Verified Locally!)
-
-Zero sprawling duplicates; only **3 clean files** updated/added in `code/`:
-
-1. **[`code/solvers/uq_scaling_law.py`](../code/solvers/uq_scaling_law.py)** *(DONE & VERIFIED)*:
-   - Added **Clauset–Shalizi–Newman (2009) KS-optimal exact Hill MLE** (`estimate_alpha_csn_hill`) + spike-robust diagnostic (`estimate_alpha_theilsen_upper`).
-   - Added **exact 2-pass chunk-streaming reducer** (`reduce_streaming_priors`) for 100% $\theta_{\text{non-emb}}$ (`< 2 GB` RAM even for `1B × 17D`; verified **`6.11e-15`** max parity error vs. dense!).
-   - Replaced ad-hoc `1e-6` branch with scale-invariant Tikhonov damping $\lambda_F = 10^{-2}\operatorname{mean}(\bar{F})$.
-   - Deleted $\epsilon = 10^{-8}$ (`CONFLICT_EPS = 0.0`) from $\pi_{i,k}(h) = h_k O_{ik} / \sum_j h_j O_{ij}$ and defaulted to parameter-free $G^{(i)}_{k,l} = C_{kl} - C_{ki} - C_{il} + 1$ (no $w_i^F$; legacy `curv_wf` kept solely as optional ablation flag).
-   - Verified exact analytical gradients: max finite-difference error **`1.78e-10`** (dense) and **`8.86e-09`** (`x_min`), cosine **`1.000000000000`**.
-2. **[`code/scripts/extract_partial_weight_priors.py`](../code/scripts/extract_partial_weight_priors.py)** *(DONE & VERIFIED)*:
-   - Replaced `5 blocks` + `405,504` stride with **100% $\theta_{\text{non-emb}}$** across ALL layers (`GPT2ModelAdapter`, `LlamaModelAdapter`, `ResNetModelAdapter`; strictly excluding embeddings, `lm_head`, and 1D `Norm`/`bias`).
-   - Replaced `64`-token pooling + `[10, 300]` weighted OLS with **sample-level global mean-pooled $\Sigma_i$** ($n_i \ge 4d$ per Marchenko–Pastur RMT) + **CSN (2009) KS-optimal exact Hill MLE**, logging `alpha_csn_hill`, `alpha_csn_k_star`, `alpha_csn_ks_dist`, `alpha_theilsen_upper`, and `cov_eigvals_top512`.
-   - Verified end-to-end on PyTorch `GPTModel` with Windows-safe temporary memmap streaming cleanup + `save_priors`/`load_priors` round-trip.
-3. **[`code/scripts/plot_paper_figures.py`](../code/scripts/plot_paper_figures.py)** *(DONE & VERIFIED)*:
-   - Generated publication-ready vector PDF + 300-DPI PNG side-by-side heatmaps of **$O$, $T(\kappa)/S$, and $G^{(i)}_{kk} = 2(1 - C_{ik})$** into `paper/figures/`:
-     - `fig_heatmaps_domainnet6.{png,pdf}`
-     - `fig_heatmaps_slimpajama7.{png,pdf}`
-     - `fig_heatmaps_gpt4d.{png,pdf}`
-     - `fig_heatmaps_pile17.{png,pdf}`
+> **Synchronized With / 同步版本**: [`paper/article/main.tex`](article/main.tex) & [`deliver/run_manifest.json`](../deliver/run_manifest.json)
+> - **唯一统一公式（`MP-SL`, $3K+2$ 拟合参数，零 Taylor 近似、零人为上限）**：
+>   $$\hat{L}_i(h \mid N, D) = c_i \left(\frac{x_i^*(h, N)}{1 + \gamma Q_i(h)}\right)^{-b_i} + A_i \left(\hat{D}\sum_{k=1}^K T_{ik}(\kappa)\, h_k\right)^{-a_i} + E_i, \quad \kappa \in [0, 1],\; \gamma \ge 0.$$
+> - **规范基线铁律**：全部 `DZ` 基线一律使用原作者规范 **`DZ-Official` (`5K+1`, 可学习 $H \ge 0$, MSE, Basin-Hopping + L-BFGS-B)**；经核查，历史 `LLaMA-310M` 和 `GPT-500M` 的旧 `DZ` 闭环均实为旧版 `DZ_Eq3`（或 `4×2` DDP），**一律不冒充复用**。`GPT-500M` 新增多参数 SOTA 基线（`Shukor-Add`, `RegMix`）统一使用严格过定的完整代理预算 `M=15`。`Wiki2B` 采用三组核心对照（`DZ-Official+c1_wor`、`Uniform-Aux`、`MP-SL_M5+c1_wor`，不加 `Matched-Aux`）。
 
 ---
 
-## 2. Local PC Verification Results (Already Completed on Existing Priors!)
+## 1. Completed & Locked Offline / Mechanistic Results (100% DONE, 0 GPU Needed)
 
-Using our updated clean solver (`eps=0`, `G_MSE`, `n_restarts=10` on full fits) across **expanded multi-$w$ targets** (`4–6` targets per benchmark, including single-domain targets):
+### 1.1 Codebase & Analytical Gradient Verification (`code/` & `deliver/code/`)
+- **[`code/solvers/uq_scaling_law.py`](../code/solvers/uq_scaling_law.py)**（已同步至 [`deliver/code/solvers/uq_scaling_law.py`](../deliver/code/solvers/uq_scaling_law.py)）：精确有效容量冲突项 + 解析梯度，中心差分误差 $\le 5.0\times 10^{-10}$，外层 $h$ 梯度余弦相似度 `1.000000`。
+- **[`code/scripts/run_final_cpu_suite.py`](../code/scripts/run_final_cpu_suite.py)**（已同步至 [`deliver/code/scripts/run_final_cpu_suite.py`](../deliver/code/scripts/run_final_cpu_suite.py)）：精确 `c1_wor` 有限池求解梯度。
 
-| Benchmark & Scale | Budget | Method | Dom MRE $\downarrow$ | MAE $\downarrow$ | Avg Multi-$w$ MRE $\downarrow$ | Avg Multi-$w$ $\rho$ $\uparrow$ | Key Single-Domain Highlight |
-| :--- | :---: | :--- | :---: | :---: | :---: | :---: | :--- |
-| **7D SlimPajama** (`122M -> 310M`, 6 $w$'s) | $M=5$ (20 rand) | `DZ_Eq3` | `9.13 ± 2.99%` | `0.1882` | `8.69%` | `+0.8674` | `w_SingleGitHub`: `20.93%` |
-| **7D SlimPajama** (`122M -> 310M`, 6 $w$'s) | $M=5$ (20 rand) | **`MP-SL` (Clean)** | **`3.96 ± 0.87%`** | **`0.0921`** | **`3.36%`** (**6/6 wins**) | **`+0.8993`** (**6/6 wins**) | `w_SingleGitHub`: **`4.93%`** (**4.25× better**) |
-| **7D SlimPajama** (`122M -> 310M`, 6 $w$'s) | $M=48$ (full) | `DZ_Eq3` | `6.35%` | `0.1498` | `6.41%` | `+0.9317` | `w_CodeMath`: `6.40%`, `w_Know`: `5.81%` |
-| **7D SlimPajama** (`122M -> 310M`, 6 $w$'s) | $M=48$ (full) | **`MP-SL` (Clean)** | **`3.29%`** | **`0.0802`** | **`2.31%`** (**6/6 wins**) | **`+0.9485`** (**6/6 wins**) | `w_CodeMath`: **`1.05%`**, `w_Know`: **`0.88%`** |
-| **17D Pile** (`1B/25B`, 4 valid $w$'s) | $M=5$ (20 rand) | `DZ_Eq3` | `3.63 ± 2.42%` | `0.0887` | `1.66%` | `+0.8735` | `w_PileCC`: `1.51%`, `w_Code`: `2.27%` |
-| **17D Pile** (`1B/25B`, 4 valid $w$'s) | $M=5$ (20 rand) | **`MP-SL` (Clean)** | **`2.87 ± 0.55%`** | **`0.0692`** | **`1.27%`** (**4/4 wins**) | **`+0.8978`** (**4/4 wins**) | `w_PileCC`: **`1.11%`**, `w_Code`: **`1.87%`** |
-| **4D Local GPT** (`120M -> 500M`, 6 $w$'s) | $M=5$ (20 rand) | `DZ_Eq3` | `16.63 ± 6.13%` | `0.2681` | `11.45%` | `+0.9368` | `w4_SingleGitHub`: `34.16%` |
-| **4D Local GPT** (`120M -> 500M`, 6 $w$'s) | $M=5$ (20 rand) | **`MP-SL` (Clean)** | **`9.32 ± 3.31%`** | **`0.1920`** | **`7.32%`** | **`+0.9470`** | `w4_SingleGitHub`: **`9.42%`** (**3.63× better**) |
-| **4D Local GPT** (`120M -> 500M`, 6 $w$'s) | $M=15$ (full) | `DZ_Eq3` | `20.03%` | `0.2976` | `13.69%` | `+0.9841` | `w4_SingleGitHub`: `49.16%` |
-| **4D Local GPT** (`120M -> 500M`, 6 $w$'s) | $M=15$ (full) | **`MP-SL` (Clean)** | **`9.79%`** | **`0.2005`** | **`8.37%`** | **`+0.9883`** | `w4_SingleGitHub`: **`9.48%`** (**5.19× better**) |
-
----
-
-## 3. Unified Server Batch Execution Plan (Everything to Run Together on Server!)
-
-Once you sync `code/` to the GPU server, execute these **3 cleanly staged batches** in order (reusing **100%** of already-completed GPU baselines!):
-
-### Batch 0 — Fast Zero-Magic-Number GPU Prior Extraction (~5–7 min GPU Total!)
-Re-extract the exact **100% $\theta_{\text{non-emb}}$ + Sample-Level CSN (2009) Hill MLE** priors once from the 4 already-trained uniform checkpoints $f_0$:
-1. **`f0_gpt120m` (4D GPT, `P ≈ 85M`)** — `~45s` GPU
-2. **`f0_slimpajama_122m` (7D SlimPajama, `P ≈ 85M`)** — `~90s` GPU
-3. **`sail/data-mixture-human-1b` (17D Pile, `P ≈ 970M`, `1M` grad tokens)** — `~4 min` GPU + `~15s` CPU streaming
-4. **`f0_resnet18` (6D DomainNet, `P ≈ 11M`)** — `~20s` GPU
-
-**Batch 0 Go/No-Go Diagnostic Gate (Automatic Check Before Launching Long GPU Runs!)**:
-- Inspect `alpha_csn_hill` vs. `alpha_theilsen_upper` (confirm all $\hat{\alpha}_i > 1$ cleanly with zero spike distortion!).
-- Compare exact 100% $\theta_{\text{non-emb}}$ `(O, C)` against legacy `405k` `(O, C)` (log Pearson/Spearman correlation in Appendix as unbiasedness verification!).
-- Re-run `plot_paper_figures.py` to refresh the 4 heatmap PDF/PNGs with exact 100% $\theta_{\text{non-emb}}$ priors!
+### 1.2 Offline Main Table, Figures & Zero-GPU P0 Strengthening Suite (All Populated in `paper/article/`)
+- **Table 1 & Fig. 1 (`fig_mre_sweep.pdf` — Cross-Scale First: 7D, 4D || High-$K$ In-Scale: 17D；含全部 6 基线含 `DML-Exp`)**：
+  - **同低预算 `M=5` (20 rand)**：`MP-SL` 三基准 `Dom MRE` 与 `w-MRE` 全部 **#1**：
+    - 7D SlimPajama (`122M→310M`): **`3.75±0.67%`** (`w-MRE 3.08%`, `ρ .902`, `20/20` 胜 `DZ-Official 6.38%`, `160/160` 全预算完胜)
+    - 4D GPT (`120M→500M`): **`6.18±2.09%`** (`w-MRE 5.01%`, `17/20` 胜 `DZ-Official 7.88%`, `20/20` 胜 `Shukor-Add 20.17%`)
+    - 17D Pile (`1B/25B`, In-Scale): **`2.80±0.49%`** (`w-MRE 1.44%`, `ρ .901`, `reg .007`, $M\le 15$ 胜 `Shukor-Add` `137/140 = 97.9%`)
+  - **高预算过定对比 (`7D M=24` 全员严格过定、`4D M=15` 全员严格过定、`17D M=15` $3\times$预算)**：
+    - 仅用 `M=5`，`MP-SL` 仍全面击败 **全部 6 个严格过定基线**（7D `3.75%` vs `6.50%–10.97%`；4D `6.18%` vs `7.50%–20.77%`），在 17D 打平 $3\times$ 预算 `Shukor-Add` (`2.80%`) 且 $\rho$ 更高 (`.901 > .872`)。
+    - 同预算 (`M=24/15/15`) 下，`MP-SL` 三基准 `Dom MRE` 全部 **#1** (`3.28%`, `5.90%`, `2.20%`)；Full-$M$ (`48/15/43`) 完整表归档于 Appendix F。
+- **Table 2 & Appendix G（零 GPU P0 补强已全部完成，数据存于 [`p0_cpu_strengthening.json`](article/data/p0_cpu_strengthening.json)）**：
+  1. **三模块正交消融 (Table 2A)**：`w/o Anchor` 7D 爆至 `7.72±5.26%` / 4D `10.71±5.61%`；`w/o Synergy` 退化回 `6.39%` / `11.04%`；旧版 `Additive Conflict (+γQ)` 使 4D 退化至 `8.73%`，精确有效容量冲突彻底消除漂移。
+  2. **Prior Randomization (Appendix G, Table 5A)**：在异质语料上，真实先验显著击败 `Constant-Alpha`（4D 胜率 **`85.0%`**, `5.79% vs 7.63%`；17D **`65.0%`**）与 `Shuffled-Alpha`（4D **`60.9%`**；17D **`77.3%`**, `2.83% vs 3.08%`），真实几何击败 `Shuffled-Geometry`（4D **`56.5%`**；17D **`52.0%`**）；在同质 7D 上锚定缩放家族与正向协同主导增益。
+  3. **Loss-Surface Diagnostics (Appendix G, Table 5B)**：`M=5` 下 `MP-SL` 在 17D (`C-RMSE 0.1107` vs `DZ 0.1353 / Shukor 0.2056`) 和 7D (`0.0500` vs `0.0669 / 0.0517`) 均居 #1，同时正面解释为何无缩放的 `Shukor` 跨尺度 MRE 高达 `20.2%` 却保持低居中形状误差（`0.020–0.027`）。
+  4. **Direct $\Delta_N$ Capacity-Conflict 检验 & 4-Cell 符号误差 (Appendix G, Table 5C)**：消去 $E_i$ 与数据项后，`MP-SL` (`M=5`) 将 $\Delta_N$ MAE 较 `DZ-Official` 砍半（`0.0449` vs `0.0990`, `-54.6%`），并在高冲突组 (`high-Q`) 取得全方法最低误差（`0.0391`）。
+  5. **统一版 1,001 组 4D GPT Census + 常数偏移校准 (Appendix D, Fig. 4)**：单尺度 `6.64±3.61%` $\to$ `+1 Uniform` 联合重拟合 **`1.71±0.44%`**（`w-MRE 1.32%`），在 **`65.4%`** 子集上击败常数偏移校准并将 Spearman $\rho$ 从 **`0.909 → 0.941`**（偏移校准 $\rho$ 停留在 `0.909`）。
+  6. **2×3 光谱提取 × 冲突形式交叉消融 (Appendix G, Table 5D)**：清晰拆解 `LocalSpan-64` 相对 `Seq-Mean` 及 `Eff-Capacity` 相对 `Additive` 的各自独立贡献；`M=5` 全部 20 子集 `γ > 1e-3` 激活率 `100%`。
 
 ---
 
-### Batch 1 — Complete CPU MRE, Multi-$w$, & 9-Row Ablation Refresh (~10 min CPU on Server or Local PC)
-Using the Batch 0 exact 100% $\theta_{\text{non-emb}}$ + CSN priors:
-1. **CPU-1 (Full $M$-Sweep MRE, Tables 1A/1B + Fig. 1)**:
-   - `17D Pile` ($M \in \{3,4,5,6,8,10,15,25,43\}$), `7D SlimPajama` ($M \in \{3,4,5,6,8,10,15,24,48\}$), `4D Local GPT` ($M \in \{3,4,5,6,8,10,15\}$), each with `canonical` + `20` center-fixed random subsets.
-2. **CPU-2 (Expanded Multi-$w$ Evaluation + Freeze `final_gpu_plan.json`)**:
-   - `17D Pile` (**5 $w$'s**: `w_macro`, `w_PileCC`, `w_Code`, `w_Academic`, `w_ProseBooks` using exact names `gutenberg_pg_19` + `wikipedia_en` + `pile_cc`), `7D SlimPajama` (**6 $w$'s**), `4D GPT` (**6 $w$'s**), `6D DomainNet` (**5 $w$'s**).
-3. **CPU-3 (Complete 9-Row Ablation Ladder + Prior Diagnostics, Tables 4A/4B)**:
-   - `DZ_Eq3` ($5K$) $\to$ `DZ_Eq3-Coupled` ($4K$) $\to$ `MP-SL-NoSG` ($3K$) $\to$ `MP-SL-SynergyOnly` ($3K+1$) $\to$ `MP-SL-ConflictOnly` ($3K+1$) $\to$ **`MP-SL` (Final Zero-Magic-Number, $3K+2$)** $\to$ `MP-SL (Curv w_i^F)` $\to$ `MP-SL (Uniform pi=h)` $\to$ `MP-SL-Anchor-Scale` ($3K+4$).
-   - Prior diagnostics: `100% θ_non_emb` vs. `405k` subsampled, `CSN Hill MLE` vs. `Theil-Sen` vs. legacy `[10, 300]`, True GGN vs. Empirical Fisher (`DomainNet-6`), in-dist $f_0$ vs. `TinyLlama`, `1M` vs. `100k` val tokens, $\epsilon=0$ vs. $\epsilon=10^{-8}$.
+## 2. Pending Server GPU Confirmation Batch (100% Canonical `DZ-Official`, Mapped 1-to-1 to `deliver/run_manifest.json`)
 
----
+### 2.1 Verified Clean Historical Reuse (ONLY 5 Runs — Zero Legacy `DZ_Eq3`!)
+1. `LLaMA-310M w_macro`: **`RegMix_M48 (8×1 DDP, seed 6000) = 2.11052` (PPL `8.2526`)** — 拓扑、种子、池完全一致。
+2. `GPT-500M w0_Macro`: **`Uniform (seed 5000) = 2.0385` (PPL `7.679`)**。
+3. `GPT-500M` 3 Skewed Targets: **`TargetMatch (h=w)`** — `w1_CodeMath = 1.5661`, `w2_Knowledge = 2.3504`, `w3_PG19_Heavy = 2.3478`。
 
-### Batch 2 — Closed-Loop GPU Verification Runs (100% Reuse of Completed Baselines!)
+### 2.2 Tier P0 — Core Confirmation Batch (`25 runs`, `945.6 GPU-h`, ~4.9 天 on 8 GPUs)
 
-#### Already Completed & 100% REUSED Baselines (Zero Re-Running!)
-- **`LLaMA-310M / 20B`** (`w_macro`, `seed=6000`): `Uniform`, `DZ_M5`, `DZ_M48`, `RegMix_M48` (**4 runs reused!**)
-- **`GPT-500M / 8B`**: `w0_Macro` 3 seeds (`Uniform`, `DZ_M5 Static/Extrap`, `DZ_M15 Extrap`) + `w1_CodeMath`, `w2_Knowledge`, `w3_PG19_Heavy` (`TargetMatch h=w`, `DZ_M5`, `DZ_M10`, `DZ_M15` — **12+ runs reused!**)
-- **`DomainNet-6 ResNet-50 / 24k`**: All 5 targets × 2 seeds (`Uniform`, `TargetMatch h=w`, `DZ_M5`, `DZ_M15`, `DoReMi` — **50 runs reused!**)
+| Tag in LaTeX | Group | Exact New Runs (All Canonical `DZ-Official` & Unified `MP-SL`) | Runs | GPU-h |
+| :---: | :---: | :--- | :---: | :---: |
+| **`E-P0.1`** | **G0** | 3 基准 `lm_head` 零窗口 `token_level` 谱审计（`audit_token_level_spectrum.py` + `check_g0_token_level.py`） | 0 | **~0.1h** |
+| **`E-P0.2`** | **G1** (`310M Wiki2B`) | ① `DZ-Official_M5+c1_wor` (`100% Wiki`, 10x)<br>② `Uniform-Aux` (`22.01% Wiki + 13.00%×6`)<br>③ **`MP-SL_M5+c1_wor`** (`22.01% Wiki + 39.95% C4 + 38.00% Book`) | 3 | **195.0h** |
+| **`E-P0.3`** | **G2** (`310M CodeMath`) | ① `TargetMatch (h=w)`<br>② `DZ-Official_M5`<br>③ **`MP-SL_M5`** (`16.86% ArXiv, 40.09% GitHub, 43.01% SE`) | 3 | **195.0h** |
+| **`E-P0.4`** | **G3** (`310M Macro`) | ① `Uniform (8×1)`<br>② `DZ-Official_M5 (8×1)`<br>③ **`MP-SL_M5 (8×1)`** + 全部 10 个 `8×1` 310M checkpoint 统一跑 8-Task `lm-eval` | 3 + eval | **195.5h** |
+| **`E-P0.5`** | **G4-A/B** (`500M GPT`) | • `w0_Macro`: **`MP-SL_M5` ×3s**, **`DZ-Official_M5` ×3s**, `Uniform` ×2s (`5001/5002`), **`Shukor-Add_M15` (`s5000`)**, **`Chameleon_f0` (`s5000`)** (10 runs = `225h`)<br>• 3 Skewed (`w1/w2/w3`, `s5000`): **`MP-SL_M5` ×3** + **`DZ-Official_M5` ×3** (6 runs = `135h`) | 16 | **360.0h** |
 
-#### New GPU Runs to Execute (Grouped by Priority)
-| Tier | ID | Benchmark | Target $w$ | New Runs Required | Purpose in Paper | Est. Wall Time |
-| :---: | :---: | :--- | :--- | :--- | :--- | :---: |
-| **P0** *(Must-Have)* | **G-P0.1** | **`LLaMA-310M / 20B`** | `w_macro` (`seed=6000`) | **2 runs**: `MP-SL_M5`, `MP-SL_M48` (same `8×1` DDP) | **Table 2B & Fig. 4** (100% aligned with final clean `MP-SL`!) | ~6–10h (8-GPU) |
-| **P0** *(Must-Have)* | **G-P0.2** | **`GPT-500M / 8B`** | `w0_Macro` (`seeds 5000, 5001, 5002`) | **3 runs**: `MP-SL_M5` × 3 seeds | **Table 2A & Fig. 3** (3-seed paired $t$-test!) | ~3–4h |
-| **P0** *(Must-Have)* | **G-P0.3** | **`GPT-500M / 8B`** | `w1_CodeMath`, `w2_Knowledge`, `w3_PG19_Heavy` | **3 runs**: `MP-SL_M5` × 3 targets (paired vs. reused `DZ` & `h=w`!) | **New 4-$w$ LLM Closed-Loop Table 2D!** | ~3–4h |
-| **P0** *(Must-Have)* | **G-P0.4** | **`DomainNet-6 ResNet-50`** | `w0..w4` (5 targets × 2 seeds) | **10 fast runs**: `MP-SL_M5` (clean) × 5 $w$ × 2 seeds | **Table 3** (5-$w$ Vision + scarce `Clipart` Obs. 2 proof!) | ~15–20 min |
-| **P1** *(Strong Upgrade)* | **G-P1.1** | **`LLaMA-310M / 20B`** | `w_CodeMath` (`github 0.45, se 0.35, arxiv 0.20`) | **3 runs**: `MP-SL_M5`, `DZ_M5`, `TargetMatch (h=w)` | Multi-$w$ proof at flagship `310M/20B` scale | ~10–15h |
-| **P1** *(Strong Upgrade)* | **G-P1.2** | **`LLaMA-310M / 20B`** | `w_Single` (Obs. 2 single-domain target picked from Batch 1) | **3 runs**: `MP-SL_M5`, `DZ_M5`, `TargetMatch (h=w)` | Direct LLM Observation 2 proof ($h \neq w$ beats $h = w$!) | ~10–15h |
-| **P2** *(Optional)* | **G-P2.1** | **`LLaMA-310M / 20B`** | `w_macro` (`seeds 6001, 6002`) | **6 runs**: `MP-SL_M5`, `Uniform`, `DZ_M5` × 2 extra seeds | Multi-seed significance over `Uniform` & `DZ_M5` | ~20–25h |
-| **P2** *(Optional)* | **G-P2.2** | **`LLaMA-310M / 20B`** | `w_macro` (`Uniform`, `8×1` DDP) | **1 run**: DDP topology parity check | Eliminates Wave 1 (`4×2`) vs. Wave 2 (`8×1`) footnote | ~3–5h |
+### 2.3 Tier P1 — Optional Secondary Add-ons (`3 runs`, `+67.5 GPU-h`)
+1. `GPT-500M w0_Macro RegMix_M15 (s5000)` (`22.5h`, 满定 3× 预算)
+2. `GPT-500M w1_CodeMath MP-SL w/o Conflict (s5000)` (`22.5h`, 全场唯一 `L1=0.068` 闭环 Conflict 消融)
+3. `GPT-500M w0_Macro DZ-Official_M15 (s5000)` (`22.5h`, 满定 3× 预算规范 `DZ-Official`)
 
----
-
-## 4. 中文执行要点速览
-
-1. **本机已全部完成并验收**：
-   - `code/solvers/uq_scaling_law.py` 与 `code/scripts/extract_partial_weight_priors.py` 已完成零魔数重构（100% $\theta_{\text{non-emb}}$ 流式计算误差 `6.11e-15`；解析梯度误差 `1.78e-10`；Windows 端到端冒烟测试通过）；
-   - 本机多 $w$ MRE 实测全部稳赢（`7D SlimPajama` 6/6 个 $w$ 全胜，`Avg W_MRE` 从 `8.69%` 降至 **`3.36%`**；`17D Pile` 4/4 全胜；`4D M=15` MRE 从 `20.03%` 降至 **`9.79%`**）；
-   - 四套数据集的出版级热力图（$O$、$T(\kappa)/S$、$G^{(i)}_{kk}=2(1-C_{ik})$）已生成到 `paper/figures/`。
-2. **服务器打包执行顺序（详见 `readme_e.md` 与 `deliver/` 目录）**：
-   - **Batch 0（仅需 ~6 分钟 GPU）**：把 `deliver/code/*` 覆盖到服务器，用新提取器一次性对 3 个已有 LLM $f_0$ 重提 100% $\theta_{\text{non-emb}}$ + 样本级 CSN Hill MLE 先验，检查 $\hat{\alpha}_i$ 无异常并顺手更新热力图；
-   - **Batch 1（~15 分钟 CPU）**：用新先验一次性刷新 **8 大已发表方法对比（含精确 `DZ_Official 5K+1 MSE + 可学习 H` 及 7D `h_i >= 0.1` 公平性检查、`RegMix` / `DML-Exp` / `Shukor-Add` / `Olmix-LogLin` / `BiMix` / `DZ_Eq3` / `MP-SL`）**、同尺度 + 跨尺度 MRE、**+1 Uniform 2-Scale 可辨识性诊断**、17 个多 $w$ 明细、9 行消融表，并冻结 `final_gpu_plan.json`（含零耗时单 $f_0$ `Chameleon` 及**对称 `c1_wor`** 下的 `DZ_Official + c1_wor` vs. `MP-SL + c1_wor` 稀缺池配比）；
-   - **Batch 2（闭环 GPU，100% 复用已有基线）**：**Stage 2 / P0** 核心交付 `LLaMA-310M/20B` 同拓扑 `Uniform_8x1` + `w_macro` (`MP-SL_M5/M48`, `Chameleon`) + **升格为主实验的 `w_CodeMath` 与对称 `c1_wor` `w_SingleWiki_2B`** + 8 项零样本下游 NLP 评测 `eval_acl_downstream.py`，以及 `GPT-500M` 3 种子 + 4-$w$ + **4 个最硬全预算 `M=15` / 单 $f_0$ 基线（`Chameleon_f0`, `RegMix_M15`, `Shukor-Add_M15`, `Olmix-LogLin_M15`，以 1/3 代理成本正面击败 3× 预算全套 SOTA！）**；**Stage 3 / P2** 按算力余量选跑。
+*(注：全部精确冻结配比 $h^*$、数据池大小、每域重复轮数与执行指令均保存在机读清单 [`deliver/run_manifest.json`](../deliver/run_manifest.json) 与 [`deliver/readme_e.md`](../deliver/readme_e.md) 中。)*
